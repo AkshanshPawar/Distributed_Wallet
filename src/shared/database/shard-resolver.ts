@@ -1,12 +1,13 @@
 import { ShardId } from "../types/shared-types.js";
 
 class ShardResolver {
-  static getUserShardId(userId: number) {
-    const shardId = userId % 2 == 0 ? ShardId.SHARD_1 : ShardId.SHARD_2;
+  static getUserShardId(userId: bigint | number) {
+    const userIdNum = typeof userId === 'bigint' ? Number(userId) : userId;
+    const shardId = (userIdNum % 2) == 0 ? ShardId.SHARD_1 : ShardId.SHARD_2;
     return shardId;
   }
 
-  static getShardName(userId: number) {
+  static getShardName(userId: bigint | number) {
     const shardId = this.getUserShardId(userId);
     if (shardId == 1) {
       return "shard_1";
@@ -15,7 +16,7 @@ class ShardResolver {
     }
   }
 
-  static areOnSameShard(userId1: number, userId2: number) {
+  static areOnSameShard(userId1: bigint | number, userId2: bigint | number) {
     return this.getUserShardId(userId1) == this.getUserShardId(userId2);
   }
 }
