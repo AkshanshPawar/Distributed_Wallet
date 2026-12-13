@@ -12,25 +12,23 @@ datasource db {
   provider = "mysql"
 }
 
-
-
 enum TransactionStatus {
-    PENDING
-    DEBITED
-    CREDITED
-    FAILED
+  PENDING
+  DEBITED
+  CREDITED
+  FAILED
 }
 
 enum LedgerType {
-    DEBIT
-    CREDIT
+  DEBIT
+  CREDIT
 }
 
 model Wallet {
-  id        BigInt   @id @default(autoincrement()) @db.BigInt
-  user_id   BigInt   @unique @db.BigInt
-  balance   BigInt   @default(0) @db.BigInt
-  version   Int      @default(0) //used for optimistic concurrency 
+  id         BigInt   @id @default(autoincrement()) @db.BigInt
+  user_id    BigInt   @unique @db.BigInt
+  balance    BigInt   @default(0) @db.BigInt
+  version    Int      @default(0) //used for optimistic concurrency 
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
@@ -39,13 +37,13 @@ model Wallet {
 }
 
 model Transaction {
-  id              BigInt           @id @default(autoincrement()) @db.BigInt
-  from_user       BigInt           @db.BigInt
-  to_user         BigInt           @db.BigInt
-  amount          BigInt           @db.BigInt
+  id              BigInt            @id @default(autoincrement()) @db.BigInt
+  from_user       BigInt            @db.BigInt
+  to_user         BigInt            @db.BigInt
+  amount          BigInt            @db.BigInt
   status          TransactionStatus @default(PENDING)
-  idempotency_key String           @unique @db.VarChar(255)
-  created_at      DateTime         @default(now())
+  idempotency_key String            @unique @db.VarChar(255)
+  created_at      DateTime          @default(now())
 
   @@index([from_user], name: "idx_from_user")
   @@index([to_user], name: "idx_to_user")
