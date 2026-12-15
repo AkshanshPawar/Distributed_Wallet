@@ -42,14 +42,3 @@ export interface Transaction {
   idempotency_key: string;
   created_at: Date;
 }
-
-export interface Transaction {
-  id: bigint;
-  from_user: bigint;
-  to_user: bigint;
-  amount: bigint;
-  status: TransactionStatus;
-  idempotency_key: string;
-  created_at: Date;
-}
-
