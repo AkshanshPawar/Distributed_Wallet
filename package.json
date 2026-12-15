@@ -7,7 +7,10 @@
     "dev": "nodemon --watch src --ext ts --exec tsx src/server.ts",
     "prisma:format": "npx prisma format",
     "prisma:migrate": "npx prisma migrate dev",
-    "prisma:generate": "npx prisma generate"
+    "prisma:generate": "npx prisma generate",
+    "migrate:shard1": "powershell -NoProfile -Command \"$env:PRISMA_SHARD='1'; npx prisma migrate deploy; exit $LASTEXITCODE\"",
+    "migrate:shard2": "powershell -NoProfile -Command \"$env:PRISMA_SHARD='2'; npx prisma migrate deploy; exit $LASTEXITCODE\"",
+    "migrate:all": "npm run migrate:shard1 && npm run migrate:shard2"
   },
   "keywords": [],
   "author": "",
