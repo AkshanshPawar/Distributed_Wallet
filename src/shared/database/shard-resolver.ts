@@ -1,6 +1,6 @@
 import { ShardId } from "../types/shared-types.js";
 
-class ShardResolver {
+export class ShardResolver {
   static getUserShardId(userId: bigint | number) {
     const userIdNum = typeof userId === 'bigint' ? Number(userId) : userId;
     const shardId = (userIdNum % 2) == 0 ? ShardId.SHARD_1 : ShardId.SHARD_2;

@@ -19,3 +19,15 @@ async function createServer() {
 
 createServer();
 
+process.on('SIGTERM', async () => {
+    console.log('SIGTERM signal received');
+    await closePrismaClients();
+    process.exit(0);
+});
+
+process.on('SIGINT', async () => {
+    console.log('SIGINT signal received');
+    await closePrismaClients();
+    process.exit(0);
+});
+
