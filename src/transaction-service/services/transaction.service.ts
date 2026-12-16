@@ -1,0 +1,92 @@
+import { TransactionRepository } from "../../shared/repositories/transaction.repository.js";
+import {
+  connectionManager,
+} from "../../shared/database/connection-manager.js";
+import { ShardResolver } from "../../shared/database/shard-resolver.js";
+import {
+  TransactionStatus,
+  Transaction,
+  ShardId,
+} from "../../shared/types/shared-types.js";
+
+export class TransactionService {
+  private transactionRepository: TransactionRepository;
+  constructor() {
+    this.transactionRepository = new TransactionRepository();
+  }
+  //Create Transaction
+  async createTransaction(
+    fromUser: bigint,
+    toUser: bigint,
+    amount: bigint,
+    idempotencyKey: string,
+  ): Promise<Transaction> {
+    const shardId = ShardResolver.getUserShardId(fromUser);
+
+    return await connectionManager.exceuteInTransaction(shardId, async (tx) => {
+      const existing = await this.transactionRepository.findByIdempotencyKey(
+        idempotencyKey,
+        tx,
+      );
+      if (existing) {
+        return existing;
+      }
+      return await this.transactionRepository.create(
+        fromUser,
+        toUser,
+        amount,
+        idempotencyKey,
+        tx,
+      );
+    });
+  }
+  //Update Transaction
+
+  async updateStatus(
+    transactionId: bigint,
+    status: TransactionStatus,
+    fromUser: bigint,
+  ): Promise<Transaction> {
+    const shardId = ShardResolver.getUserShardId(fromUser);
+    return await connectionManager.exceuteInTransaction(shardId, async (tx) => {
+      const checkTransaction = await this.transactionRepository.findById(
+        transactionId,
+        tx,
+      );
+      if (!checkTransaction) {
+        throw new Error("Transaction not found");
+      }
+      const updateStatus = await this.transactionRepository.updateStatus(
+        transactionId,
+        status,
+        tx,
+      );
+      if (!updateStatus) {
+        throw new Error("Failed to update the status");
+      }
+      return updateStatus;
+    });
+  }
+  //Get History
+  async getHistory(userId: bigint): Promise<Transaction[]> {
+    const client1 = connectionManager.getClient(ShardId.SHARD_1);
+    const client2 = connectionManager.getClient(ShardId.SHARD_2);
+    return await this.transactionRepository.getHistory(
+      userId,
+      client1,
+      client2,
+    );
+  }
+  //gettransactionbyidempotencykey
+  async getTransactionByIdempotencyKey(
+    idempotencyKey: string,
+    fromUser: bigint,
+  ): Promise<Transaction | null> {
+    const shardId = ShardResolver.getUserShardId(fromUser);
+    const client = connectionManager.getClient(shardId);
+    return await this.transactionRepository.findByIdempotencyKey(
+      idempotencyKey,
+      client,
+    );
+  }
+}
