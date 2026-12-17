@@ -17,7 +17,7 @@ export class DebitSenderStep implements SagaStep {
     }
     const transaction = context.transaction;
     await connectionManager.exceuteInTransaction(
-      context.formShardId,
+      context.fromShardId,
       async (tx) => {
         const debitWallet = await this.walletService.debit(
           context.fromUser,
@@ -51,7 +51,7 @@ export class DebitSenderStep implements SagaStep {
     }
     if (context.debitCommited) {
       await connectionManager.exceuteInTransaction(
-        context.formShardId,
+        context.fromShardId,
         async (tx) => {
           await this.walletService.credit(
             context.fromUser,

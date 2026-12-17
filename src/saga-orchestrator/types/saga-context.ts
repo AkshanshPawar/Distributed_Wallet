@@ -3,7 +3,7 @@ type PrismaTransactionClient = any;
 
 export interface SagaContext {
   transaction?: Transaction;
-  formShardId: ShardId;
+  fromShardId: ShardId;
   toShardId: ShardId;
   fromUser: bigint;
   toUser: bigint;

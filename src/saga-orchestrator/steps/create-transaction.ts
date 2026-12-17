@@ -20,9 +20,14 @@ export class CreateTransactionStep implements SagaStep {
       context.transaction = existing;
       return context;
     }
-    const transaction = await this.transactionService.createTransaction(context.fromUser,context.toUser,context.amount,context.idempotencyKey);
+    const transaction = await this.transactionService.createTransaction(
+      context.fromUser,
+      context.toUser,
+      context.amount,
+      context.idempotencyKey,
+    );
     context.transaction = transaction;
     return context;
   }
-  async compensate(context: SagaContext): Promise<void> {}
+  async compensate(_context: SagaContext): Promise<void> {}
 }
