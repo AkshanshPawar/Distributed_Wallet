@@ -20,7 +20,7 @@
       "noUnusedParameters": true,
       "noFallthroughCasesInSwitch": true
     },
-    "include": ["index.js", "src/**/*", "generated/**/*", "prisma7.config.ts"],
+    "include": ["index.js", "src/**/*", "generated/**/*", "prisma.config.ts"],
     "exclude": ["node_modules", "dist"]
   }
   

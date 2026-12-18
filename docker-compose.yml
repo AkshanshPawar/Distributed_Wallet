@@ -1,0 +1,19 @@
+services:
+  shard1:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: 1234
+      MYSQL_DATABASE: wallet_shard1
+    ports: ["3307:3306"]
+    volumes: [shard1_data:/var/lib/mysql]
+  shard2:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: 1234
+      MYSQL_DATABASE: wallet_shard2
+    ports: ["3308:3306"]
+    volumes: [shard2_data:/var/lib/mysql]
+
+volumes:
+  shard1_data:
+  shard2_data:
