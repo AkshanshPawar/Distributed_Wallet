@@ -1,1 +1,0 @@
-1. Understand how debit and credit are included in transaction because in sevice layer of wallet we are passing transaction in that function which we will get from when someone with that tx call it. These is done by saga orchestrator
