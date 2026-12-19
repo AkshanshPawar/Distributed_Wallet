@@ -3,6 +3,7 @@ import { badRequest } from "../../utils/api-error.js";
 import { parsePositiveBigInt } from "../../shared/utils/parser.js";
 import { Transaction } from "../../shared/types/shared-types.js";
 import { SagaOrchestrator } from "../../saga-orchestrator/services/saga-orchestrator.js";
+import { TransactionService } from "../services/transaction.service.js";
 
 function toResponse(transaction: Transaction) {
   return {
@@ -13,14 +14,17 @@ function toResponse(transaction: Transaction) {
     status: transaction.status,
     idempotency_key: transaction.idempotency_key,
     created_at: transaction.created_at.toISOString(),
+    
   };
 }
 
 export class TransactionController {
   private sagaOrchestrator: SagaOrchestrator;
+  private transactionService : TransactionService;
 
   constructor() {
     this.sagaOrchestrator = new SagaOrchestrator();
+    this.transactionService = new TransactionService();
   }
 
   async transfer(req: Request, res: Response): Promise<void> {
@@ -44,5 +48,10 @@ export class TransactionController {
       idempotencyKey,
     );
     res.status(201).json(toResponse(transaction));
+  }
+  async history(req : Request,res : Response) : Promise<void>{
+    const userId = parsePositiveBigInt(req.params.userId, "userId");
+    const history = await this.transactionService.getHistory(userId);
+    res.status(200).json(history.map(toResponse));
   }
 }

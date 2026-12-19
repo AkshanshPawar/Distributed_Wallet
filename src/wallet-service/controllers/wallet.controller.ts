@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { WalletService } from "../services/wallet.service.js";
 import { WalletResponseDTO } from "../../shared/dtos/wallet.dto.js";
-import { Wallet } from "../../shared/types/shared-types.js";
+import { LedgerEntry, Wallet } from "../../shared/types/shared-types.js";
 import { notFound } from "../../utils/api-error.js";
 import { parsePositiveBigInt } from "../../shared/utils/parser.js";
 
@@ -13,6 +13,16 @@ function toResponse(wallet: Wallet): WalletResponseDTO {
     version: wallet.version,
     createdAt: wallet.created_at.toISOString(),
     updatedAt: wallet.updated_at.toISOString(),
+  };
+}
+function toLedgerResponse(entry: LedgerEntry) {
+  return {
+    id: entry.id.toString(),
+    user_id: entry.user_id.toString(),
+    transaction_id: entry.transaction_id.toString(),
+    amount: entry.amount.toString(),
+    type: entry.type,
+    created_at: entry.created_at.toISOString(),
   };
 }
 
@@ -39,7 +49,17 @@ export class WalletController {
   async addMoney(req: Request, res: Response): Promise<void> {
     const userId = parsePositiveBigInt(req.params.userId, "userId");
     const amount = parsePositiveBigInt(req.body?.amount, "amount");
-    const wallet = await this.walletService.addMoneyToWallet(userId, amount, undefined);
+    const wallet = await this.walletService.addMoneyToWallet(
+      userId,
+      amount,
+      undefined,
+    );
     res.status(200).json(toResponse(wallet));
+  }
+
+  async userLedger(req: Request, res: Response): Promise<void> {
+    const userId = parsePositiveBigInt(req.params.userId, "userId");
+    const ledgerHistory = await this.walletService.userLedgerHistory(userId);
+    res.status(200).json(ledgerHistory.map(toLedgerResponse));
   }
 }

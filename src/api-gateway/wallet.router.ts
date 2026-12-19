@@ -11,5 +11,6 @@ walletRouter.post(
   idempotencyMiddleware,
   walletController.addMoney.bind(walletController),
 );
+walletRouter.get("/:userId/ledger",walletController.userLedger.bind(walletController));
 
 export default walletRouter;

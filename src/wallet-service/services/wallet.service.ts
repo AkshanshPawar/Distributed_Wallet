@@ -143,4 +143,10 @@ export class WalletService {
     );
     return updatedWallet;
   }
+  async userLedgerHistory(userId: bigint) {
+    const shardId = ShardResolver.getUserShardId(userId);
+    const client = connectionManager.getClient(shardId);
+
+    return await this.ledgerRepository.getHistory(userId, client);
+  }
 }

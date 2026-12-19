@@ -10,5 +10,6 @@ transactionRouter.post(
   idempotencyMiddleware,
   transactionController.transfer.bind(transactionController),
 );
+transactionRouter.get("/history/:userId",transactionController.history.bind(transactionController));
 
 export default transactionRouter;
