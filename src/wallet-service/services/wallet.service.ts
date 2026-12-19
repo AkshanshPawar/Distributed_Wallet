@@ -3,6 +3,7 @@ import { LedgerRepository } from "../../shared/repositories/ledger.reposiory.js"
 import { Wallet, LedgerType } from "../../shared/types/shared-types.js";
 import { connectionManager } from "../../shared/database/connection-manager.js";
 import { ShardResolver } from "../../shared/database/shard-resolver.js";
+import { conflict } from "../../utils/api-error.js";
 
 export class WalletService {
   private walletRepository: WalletRepository;
@@ -107,7 +108,7 @@ export class WalletService {
   ): Promise<Wallet | null> {
     const updatedWallet = await this.walletRepository.debit(userId, amount, tx);
     if (!updatedWallet) {
-      throw new Error("Insufficient balance or wallet does not exist");
+      throw conflict("Insufficient balance or wallet does not exist");
     }
     await this.ledgerRepository.create(
       userId,

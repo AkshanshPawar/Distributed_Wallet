@@ -16,6 +16,12 @@ export function errorHandler(
     res.status(err.statusCode).json(body);
     return;
   }
+  if ((err as { code?: string }).code === "P2002") {
+    res
+      .status(409)
+      .json({ success: false, message: "Resource already exists" });
+    return;
+  }
   console.log("Error", err);
   const body: Record<string, unknown> = {
     success: false,

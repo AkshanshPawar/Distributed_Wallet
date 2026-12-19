@@ -2,6 +2,7 @@ import { SagaStep } from "../types/saga-steps.js";
 import { SagaContext } from "../types/saga-context.js";
 import { WalletService } from "../../wallet-service/services/wallet.service.js";
 import { connectionManager } from "../../shared/database/connection-manager.js";
+import { ApiError } from "../../utils/api-error.js";
 
 export class DebitSenderStep implements SagaStep {
   private walletService: WalletService;
@@ -26,7 +27,7 @@ export class DebitSenderStep implements SagaStep {
           tx,
         );
         if (!debitWallet) {
-          throw new Error(
+          throw new ApiError(409,
             "Insufficient balance or concurrent modifications detected",
           );
         }

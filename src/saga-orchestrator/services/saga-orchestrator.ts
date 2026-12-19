@@ -49,11 +49,9 @@ export class SagaOrchestrator {
       toShardId,
     };
     const completedSteps: SagaStep[] = [];
-    let currentStepIndex = -1;
     try {
       for (let i = 0; i < this.steps.length; i++) {
         const step = this.steps[i];
-        currentStepIndex = i;
         console.log(
           `Executing step ${i + 1}/${this.steps.length} : ${step.getName}`,
         );
