@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { WalletService } from "../services/wallet.service.js";
 import { WalletResponseDTO } from "../../shared/dtos/wallet.dto.js";
 import { LedgerEntry, Wallet } from "../../shared/types/shared-types.js";
-import { notFound } from "../../utils/api-error.js";
+import { badRequest, notFound } from "../../utils/api-error.js";
 import { parsePositiveBigInt } from "../../shared/utils/parser.js";
 
 function toResponse(wallet: Wallet): WalletResponseDTO {
@@ -49,10 +49,16 @@ export class WalletController {
   async addMoney(req: Request, res: Response): Promise<void> {
     const userId = parsePositiveBigInt(req.params.userId, "userId");
     const amount = parsePositiveBigInt(req.body?.amount, "amount");
+    const idempotencyKey: unknown =
+      req.get("x-idempotency-key") ?? req.body?.idempotencyKey;
+    if (typeof idempotencyKey !== "string") {
+      throw badRequest("An idempotency key is required");
+    }
+
     const wallet = await this.walletService.addMoneyToWallet(
       userId,
       amount,
-      undefined,
+      idempotencyKey,
     );
     res.status(200).json(toResponse(wallet));
   }

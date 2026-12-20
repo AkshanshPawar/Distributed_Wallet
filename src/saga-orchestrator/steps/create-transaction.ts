@@ -1,4 +1,5 @@
 import { TransactionService } from "../../transaction-service/services/transaction.service.js";
+import { conflict } from "../../utils/api-error.js";
 import { SagaContext } from "../types/saga-context.js";
 import { SagaStep } from "../types/saga-steps.js";
 
@@ -16,7 +17,16 @@ export class CreateTransactionStep implements SagaStep {
         context.idempotencyKey,
         context.fromUser,
       );
+
     if (existing) {
+      const isSameTransfer =
+        existing.from_user === context.fromUser &&
+        existing.to_user === context.toUser &&
+        existing.amount === context.amount;
+
+      if (!isSameTransfer) {
+        throw conflict("Idempotency key already used for a different transfer");
+      }
       context.transaction = existing;
       return context;
     }

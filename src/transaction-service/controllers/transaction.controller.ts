@@ -8,11 +8,12 @@ import { TransactionService } from "../services/transaction.service.js";
 function toResponse(transaction: Transaction) {
   return {
     id: transaction.id.toString(),
-    from_user: transaction.from_user.toString(),
+    from_user: transaction.from_user?.toString() ?? null,
     to_user: transaction.to_user.toString(),
     amount: transaction.amount.toString(),
     status: transaction.status,
     idempotency_key: transaction.idempotency_key,
+    type: transaction.type,
     created_at: transaction.created_at.toISOString(),
     
   };

@@ -1,9 +1,10 @@
 import { Request, Response, NextFunction } from "express";
 import { IdempotencyUtil } from "../utils/idempotency.js";
+import { badRequest } from "../../utils/api-error.js";
 
 export function idempotencyMiddleware(
   req: Request,
-  res: Response,
+  _res: Response,
   next: NextFunction,
 ): void {
   const idempotencyKey =
@@ -15,7 +16,7 @@ export function idempotencyMiddleware(
       req.body.idempotencyKey = newKey;
     }
   } else if (!IdempotencyUtil.isValidKey(idempotencyKey)) {
-    res.status(400).json({ error: "Invalid idempotency key format" });
+    next(badRequest("Invalid idempotency key format"));
     return;
   }
   (req as any).idempotencyKey =

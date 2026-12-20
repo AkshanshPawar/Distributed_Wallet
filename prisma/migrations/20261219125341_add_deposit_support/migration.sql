@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE `transactions` ADD COLUMN `type` ENUM('TRANSFER', 'DEPOSIT') NOT NULL DEFAULT 'TRANSFER',
+    MODIFY `from_user` BIGINT NULL;

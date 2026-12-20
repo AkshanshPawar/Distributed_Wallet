@@ -35,10 +35,16 @@ export enum TransactionStatus {
 
 export interface Transaction {
   id: bigint;
-  from_user: bigint;
+  from_user: bigint | null;
   to_user: bigint;
   amount: bigint;
   status: TransactionStatus;
   idempotency_key: string;
+  type: string | TransactionType;
   created_at: Date;
+}
+
+export enum TransactionType {
+  TRANSFER = "TRANSFER",
+  DEPOSIT = "DEPOSIT",
 }

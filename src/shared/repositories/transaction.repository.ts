@@ -1,4 +1,8 @@
-import { PrismaClient, Prisma } from "../../../generated/prisma/client.js";
+import {
+  PrismaClient,
+  Prisma,
+  TransactionType,
+} from "../../../generated/prisma/client.js";
 import { Transaction, TransactionStatus } from "../types/shared-types.js";
 
 export class TransactionRepository {
@@ -91,23 +95,43 @@ export class TransactionRepository {
       (a, b) => b.created_at.getTime() - a.created_at.getTime(),
     );
   }
-
-  private mapToTransaction(entity: {
+  async createDeposit(
+    userId: bigint,
+    amount: bigint,
+    idempotencyKey: string,
+    tx:  Prisma.TransactionClient,
+  ): Promise<Transaction> {
+    const transactionEntity = await tx.transaction.create({
+      data: {
+        from_user: null,
+        to_user: userId,
+        amount: amount,
+        status: TransactionStatus.PENDING,
+        type: TransactionType.DEPOSIT,
+        idempotency_key: idempotencyKey,
+      },
+    });
+    return this.mapToTransaction(transactionEntity);
+  }
+  public mapToTransaction(entity: {
     id: bigint;
-    from_user: bigint;
+    from_user: bigint | null;
     to_user: bigint;
     amount: bigint;
     status: string | TransactionStatus;
     idempotency_key: string;
+    type: string | TransactionType;
     created_at: Date;
   }): Transaction {
     const status = entity.status as TransactionStatus;
     return {
       id: BigInt(entity.id.toString()),
-      from_user: BigInt(entity.from_user.toString()),
+      from_user:
+        entity.from_user === null ? null : BigInt(entity.from_user.toString()),
       to_user: BigInt(entity.to_user.toString()),
       amount: BigInt(entity.amount.toString()),
       status: status,
+      type: entity.type,
       idempotency_key: entity.idempotency_key,
       created_at: entity.created_at,
     };

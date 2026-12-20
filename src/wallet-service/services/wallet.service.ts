@@ -1,16 +1,27 @@
 import { WalletRepository } from "../../shared/repositories/wallet.repository.js";
 import { LedgerRepository } from "../../shared/repositories/ledger.reposiory.js";
-import { Wallet, LedgerType } from "../../shared/types/shared-types.js";
+import {
+  Wallet,
+  LedgerType,
+  TransactionStatus,
+} from "../../shared/types/shared-types.js";
 import { connectionManager } from "../../shared/database/connection-manager.js";
 import { ShardResolver } from "../../shared/database/shard-resolver.js";
-import { conflict } from "../../utils/api-error.js";
+import { badRequest, conflict, notFound } from "../../utils/api-error.js";
+import { TransactionRepository } from "../../shared/repositories/transaction.repository.js";
+import {
+  Prisma,
+  TransactionType,
+} from "../../../generated/prisma/client.js";
 
 export class WalletService {
   private walletRepository: WalletRepository;
   private ledgerRepository: LedgerRepository;
+  private transactionRepository: TransactionRepository;
   constructor() {
     this.walletRepository = new WalletRepository();
     this.ledgerRepository = new LedgerRepository();
+    this.transactionRepository = new TransactionRepository();
   }
 
   /*
@@ -31,12 +42,74 @@ export class WalletService {
         tx,
       );
       if (existingWallet) {
-        throw new Error("Wallet already exists");
+        throw conflict("Wallet already exists");
       }
       return await this.walletRepository.create(userId, tx);
     });
   }
 
+  async processDeposit(
+    userId: bigint,
+    amount: bigint,
+    idempotencyKey: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<Wallet> {
+    const existing = await this.transactionRepository.findByIdempotencyKey(
+      idempotencyKey,
+      tx,
+    );
+
+    if (existing) {
+      const isSameDeposit =
+        existing.from_user === null &&
+        existing.to_user === userId &&
+        existing.amount === amount &&
+        existing.type === TransactionType.DEPOSIT;
+
+      if (!isSameDeposit) {
+        throw conflict("Idempotency key already used for a different operation");
+      }
+      if (existing.status !== TransactionStatus.CREDITED) {
+        throw conflict("The previous deposit with this key is not complete");
+      }
+
+      const existingWallet = await this.walletRepository.findByUserId(
+        userId,
+        tx,
+      );
+      if (!existingWallet) {
+        throw notFound("Wallet does not exist");
+      }
+      return existingWallet;
+    }
+
+    const deposit = await this.transactionRepository.createDeposit(
+      userId,
+      amount,
+      idempotencyKey,
+      tx,
+    );
+    const updatedWallet = await this.walletRepository.credit(userId, amount, tx);
+    if (!updatedWallet) {
+      throw notFound("Wallet does not exist");
+    }
+
+    await this.ledgerRepository.create(
+      userId,
+      deposit.id,
+      amount,
+      LedgerType.CREDIT,
+      tx,
+    );
+
+    await this.transactionRepository.updateStatus(
+      deposit.id,
+      TransactionStatus.CREDITED,
+      tx,
+    );
+
+    return updatedWallet;
+  }
   /*
    Get Wallet for a user
     1. First check which shard the user belongs to
@@ -62,39 +135,16 @@ export class WalletService {
   async addMoneyToWallet(
     userId: bigint,
     amount: bigint,
-    transactionId?: bigint,
+    idempotencyKey: string,
   ): Promise<Wallet> {
+    if (amount <= 0n) {
+      throw badRequest("Deposit amount must be positive");
+    }
+
     const shardId = ShardResolver.getUserShardId(userId);
-    return await connectionManager.exceuteInTransaction(shardId, async (tx) => {
-      //lock wallet row to prevent concurrent modifications
-      const wallet = await this.walletRepository.findByUserIdWithLock(
-        userId,
-        tx,
-      );
-      if (!wallet) {
-        throw new Error("Wallet does not exist");
-      }
-      const newBalance = wallet.balance + amount;
-      const updatedWallet = await this.walletRepository.updateBalance(
-        wallet.id,
-        newBalance,
-        wallet.version,
-        tx,
-      );
-      if (!updatedWallet) {
-        throw new Error("Concurrent modification detected, please try again");
-      }
-      if (transactionId) {
-        await this.ledgerRepository.create(
-          userId,
-          transactionId,
-          amount,
-          LedgerType.CREDIT,
-          tx,
-        );
-      }
-      return updatedWallet;
-    });
+    return connectionManager.exceuteInTransaction(shardId, (tx) =>
+      this.processDeposit(userId, amount, idempotencyKey, tx),
+    );
   }
   /*
     Debit and credit operations should be done in a transaction to ensure atomicity and consistency. The above methods are designed to be called within a transaction context, ensuring that all operations either complete successfully or roll back in case of an error.
@@ -132,7 +182,7 @@ export class WalletService {
       tx,
     );
     if (!updatedWallet) {
-      throw new Error("Wallet does not exist");
+      throw notFound("Wallet does not exist");
     }
     await this.ledgerRepository.create(
       userId,
