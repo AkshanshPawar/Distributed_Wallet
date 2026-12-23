@@ -4,10 +4,7 @@ import { TransactionService } from "../../transaction-service/services/transacti
 import { CreateTransactionStep } from "../steps/create-transaction.js";
 import { CreditReceiverStep } from "../steps/credit-receiver.js";
 import { DebitSenderStep } from "../steps/debit-sender.js";
-import {
-  UpdateStatusCreditStep,
-  UpdateStatusDebitStep,
-} from "../steps/update-status.js";
+import { UpdateStatusCreditStep } from "../steps/update-status.js";
 import { SagaContext } from "../types/saga-context.js";
 import { SagaStep } from "../types/saga-steps.js";
 
@@ -20,7 +17,6 @@ export class SagaOrchestrator {
     this.steps = [
       new CreateTransactionStep(),
       new DebitSenderStep(),
-      new UpdateStatusDebitStep(),
       new CreditReceiverStep(),
       new UpdateStatusCreditStep(),
     ];
@@ -65,7 +61,7 @@ export class SagaOrchestrator {
             throw new Error("Transaction Failed");
           }
           if (status === TransactionStatus.DEBITED) {
-            if (i < 3) {
+            if (i < 2) {
               continue;
             }
           }

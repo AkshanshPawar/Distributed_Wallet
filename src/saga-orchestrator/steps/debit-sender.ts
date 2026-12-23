@@ -3,11 +3,15 @@ import { SagaContext } from "../types/saga-context.js";
 import { WalletService } from "../../wallet-service/services/wallet.service.js";
 import { connectionManager } from "../../shared/database/connection-manager.js";
 import { ApiError } from "../../utils/api-error.js";
+import { TransactionService } from "../../transaction-service/services/transaction.service.js";
+import { TransactionStatus } from "../../shared/types/shared-types.js";
 
 export class DebitSenderStep implements SagaStep {
   private walletService: WalletService;
+  private transactionService: TransactionService;
   constructor() {
     this.walletService = new WalletService();
+    this.transactionService = new TransactionService();
   }
   getName(): string {
     return "DebitSenderStep";
@@ -17,7 +21,7 @@ export class DebitSenderStep implements SagaStep {
       throw new Error("Transaction not found");
     }
     const transaction = context.transaction;
-    await connectionManager.exceuteInTransaction(
+    const updatedTransaction = await connectionManager.exceuteInTransaction(
       context.fromShardId,
       async (tx) => {
         const debitWallet = await this.walletService.debit(
@@ -31,8 +35,14 @@ export class DebitSenderStep implements SagaStep {
             "Insufficient balance or concurrent modifications detected",
           );
         }
+        return this.transactionService.updateStatusInTransaction(
+          transaction.id,
+          TransactionStatus.DEBITED,
+          tx,
+        );
       },
     );
+    context.transaction = updatedTransaction;
     context.debitCommited = true;
     return context;
   }

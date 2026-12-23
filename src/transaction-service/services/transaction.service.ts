@@ -1,4 +1,5 @@
 import { TransactionRepository } from "../../shared/repositories/transaction.repository.js";
+import { Prisma } from "../../../generated/prisma/client.js";
 import {
   connectionManager,
 } from "../../shared/database/connection-manager.js";
@@ -67,6 +68,32 @@ export class TransactionService {
       return updateStatus;
     });
   }
+
+  async updateStatusInTransaction(
+    transactionId: bigint,
+    status: TransactionStatus,
+    tx: Prisma.TransactionClient,
+  ): Promise<Transaction> {
+    const existing = await this.transactionRepository.findById(
+      transactionId,
+      tx,
+    );
+    if (!existing) {
+      throw new Error("Transaction not found");
+    }
+
+    const updated = await this.transactionRepository.updateStatus(
+      transactionId,
+      status,
+      tx,
+    );
+    if (!updated) {
+      throw new Error("Failed to update the status");
+    }
+
+    return updated;
+  }
+
   //Get History
   async getHistory(userId: bigint): Promise<Transaction[]> {
     const client1 = connectionManager.getClient(ShardId.SHARD_1);
