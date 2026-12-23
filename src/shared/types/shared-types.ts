@@ -15,6 +15,7 @@ export interface Wallet {
 export enum LedgerType {
   DEBIT = "DEBIT",
   CREDIT = "CREDIT",
+  REVERSAL = "REVERSAL",
 }
 
 export interface LedgerEntry {

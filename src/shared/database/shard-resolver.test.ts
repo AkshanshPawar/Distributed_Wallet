@@ -35,4 +35,12 @@ describe("ShardResolver", () => {
     const result = ShardResolver.getShardName(userId);
     expect(result).toBe("shard_2");
   });
+  it("should route large IDs correctly", () => {
+    expect(ShardResolver.getUserShardId(9007199254740992n)).toBe(
+      ShardId.SHARD_1,
+    );
+    expect(ShardResolver.getUserShardId(9007199254740993n)).toBe(
+      ShardId.SHARD_2,
+    );
+  });
 });
