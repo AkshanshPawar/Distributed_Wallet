@@ -53,7 +53,7 @@ export class SagaOrchestrator {
       for (let i = 0; i < this.steps.length; i++) {
         const step = this.steps[i];
         console.log(
-          `Executing step ${i + 1}/${this.steps.length} : ${step.getName}`,
+          `Executing step ${i + 1}/${this.steps.length} : ${step.getName()}`,
         );
 
         if (context.transaction) {

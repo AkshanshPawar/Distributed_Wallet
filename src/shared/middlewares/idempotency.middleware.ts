@@ -7,19 +7,12 @@ export function idempotencyMiddleware(
   _res: Response,
   next: NextFunction,
 ): void {
-  const idempotencyKey =
-    (req.headers["x-idempotency-key"] as string) || req.body?.idempotencyKey;
-  if (!idempotencyKey) {
-    const newKey = IdempotencyUtil.generateKey();
-    req.headers["x-idempotency-key"] = newKey;
-    if (req.body) {
-      req.body.idempotencyKey = newKey;
-    }
-  } else if (!IdempotencyUtil.isValidKey(idempotencyKey)) {
-    next(badRequest("Invalid idempotency key format"));
-    return;
+  const idempotencyKey = req.headers["x-idempotency-key"];
+  if (typeof idempotencyKey !== "string") {
+    return next(badRequest("x-idempotency-key header is required"));
   }
-  (req as any).idempotencyKey =
-    req.headers["x-idempotency-key"] || req.body?.idempotencyKey;
+  if (!IdempotencyUtil.isValidKey(idempotencyKey)) {
+    return next(badRequest("Invalid idempotency key format"));
+  }
   next();
 }

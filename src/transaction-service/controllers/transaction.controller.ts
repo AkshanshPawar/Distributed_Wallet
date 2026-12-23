@@ -33,7 +33,7 @@ export class TransactionController {
     const toUser = parsePositiveBigInt(req.body?.to_user, "to_user");
     const amount = parsePositiveBigInt(req.body?.amount, "amount");
     const idempotencyKey: unknown =
-      req.get("x-idempotency-key") ?? req.body?.idempotencyKey;
+      req.get("x-idempotency-key");
 
     if (fromUser === toUser) {
       throw badRequest("Cannot transfer to the same user");

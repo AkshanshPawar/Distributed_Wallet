@@ -50,7 +50,7 @@ export class WalletController {
     const userId = parsePositiveBigInt(req.params.userId, "userId");
     const amount = parsePositiveBigInt(req.body?.amount, "amount");
     const idempotencyKey: unknown =
-      req.get("x-idempotency-key") ?? req.body?.idempotencyKey;
+      req.get("x-idempotency-key");
     if (typeof idempotencyKey !== "string") {
       throw badRequest("An idempotency key is required");
     }
@@ -60,6 +60,7 @@ export class WalletController {
       amount,
       idempotencyKey,
     );
+     res.setHeader("x-idempotency-key", idempotencyKey);
     res.status(200).json(toResponse(wallet));
   }
 
