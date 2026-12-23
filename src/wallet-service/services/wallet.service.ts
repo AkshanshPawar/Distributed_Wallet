@@ -142,9 +142,23 @@ export class WalletService {
     }
 
     const shardId = ShardResolver.getUserShardId(userId);
-    return connectionManager.exceuteInTransaction(shardId, (tx) =>
-      this.processDeposit(userId, amount, idempotencyKey, tx),
-    );
+  const run = () =>
+  connectionManager.exceuteInTransaction(shardId, (tx) =>
+    this.processDeposit(userId, amount, idempotencyKey, tx),
+  );
+    try {
+      return await run();
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        return run();
+      }
+
+      throw error;
+    }
+    
   }
   /*
     Debit and credit operations should be done in a transaction to ensure atomicity and consistency. The above methods are designed to be called within a transaction context, ensuring that all operations either complete successfully or roll back in case of an error.
