@@ -4,6 +4,8 @@ import { WalletService } from "../../wallet-service/services/wallet.service.js";
 import { connectionManager } from "../../shared/database/connection-manager.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 
+const MAX_CREDIT_RETRIES = 3;
+
 export class CreditReceiverStep implements SagaStep {
   private creditReceiverStep: WalletService;
   constructor() {
@@ -17,52 +19,49 @@ export class CreditReceiverStep implements SagaStep {
       throw new Error("Transaction not found");
     }
     const transaction = context.transaction;
-    try {
-      await connectionManager.exceuteInTransaction(
-        context.toShardId,
-        async (tx) => {
-          await this.creditReceiverStep.credit(
-            context.toUser,
-            context.amount,
-            transaction.id,
-            tx,
-          );
-        },
-      );
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002"
-      ) {
+
+    let lastCreditError: unknown;
+    for (let retry = 0; retry <= MAX_CREDIT_RETRIES; retry += 1) {
+      try {
+        await connectionManager.exceuteInTransaction(
+          context.toShardId,
+          async (tx) => {
+            await this.creditReceiverStep.credit(
+              context.toUser,
+              context.amount,
+              transaction.id,
+              tx,
+            );
+          },
+        );
+        context.creditCommited = true;
         return context;
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        ) {
+          return context;
+        }
+        lastCreditError = error;
+        if (retry < MAX_CREDIT_RETRIES) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, 50 * 2 ** retry),
+          );
+        }
       }
-      throw error;
     }
-    context.creditCommited = true;
+    console.error(
+      "Receiver credit failed after retries; reversing sender debit",
+      lastCreditError,
+    );
+    context.transaction = await this.creditReceiverStep.reverseDebit(
+      context.fromUser,
+      context.amount,
+      transaction.id,
+    );
+    context.debitCommited = false;
     return context;
   }
-  async compensate(context: SagaContext): Promise<void> {
-    if (!context.transaction) {
-      throw new Error("Transaction not found");
-    }
-    const transaction = context.transaction;
-    if (context.creditCommited) {
-      await connectionManager.exceuteInTransaction(
-        context.toShardId,
-        async (tx) => {
-          const debitWallet = await this.creditReceiverStep.debit(
-            context.toUser,
-            context.amount,
-            transaction.id,
-            tx,
-          );
-          if (!debitWallet) {
-            throw new Error(
-              "Failed to compensate credit : Manual intervention required",
-            );
-          }
-        },
-      );
-    }
-  }
+  async compensate(_context: SagaContext): Promise<void> {}
 }

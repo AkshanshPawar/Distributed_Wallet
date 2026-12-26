@@ -32,6 +32,7 @@ export enum TransactionStatus {
   DEBITED = "DEBITED",
   CREDITED = "CREDITED",
   FAILED = "FAILED",
+  REVERSED = "REVERSED",
 }
 
 export interface Transaction {

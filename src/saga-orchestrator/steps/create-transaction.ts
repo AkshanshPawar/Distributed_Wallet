@@ -70,7 +70,9 @@ export class CreateTransactionStep implements SagaStep {
     }
 
     context.transaction = existing;
-    context.isReplay = existing.status === TransactionStatus.CREDITED;
+    context.isReplay =
+      existing.status === TransactionStatus.CREDITED ||
+      existing.status === TransactionStatus.REVERSED;
     return context;
   }
 

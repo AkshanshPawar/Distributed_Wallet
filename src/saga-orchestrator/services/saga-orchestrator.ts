@@ -63,6 +63,12 @@ export class SagaOrchestrator {
               replayed: context.isReplay === true,
             };
           }
+          if (status === TransactionStatus.REVERSED) {
+            return {
+              transaction: context.transaction,
+              replayed: context.isReplay === true,
+            };
+          }
           if (status === TransactionStatus.FAILED) {
             throw new Error("Transaction Failed");
           }
@@ -85,8 +91,17 @@ export class SagaOrchestrator {
         replayed: context.isReplay === true,
       };
     } catch (error) {
-      await this.compensate(completedSteps, context);
-      if (context.transaction) {
+      const debitNeedsRecovery =
+        context.transaction?.status === TransactionStatus.DEBITED;
+      if (debitNeedsRecovery) {
+        console.error(
+          "Transfer remains debited; leaving it for recovery",
+          error,
+        );
+      } else {
+        await this.compensate(completedSteps, context);
+      }
+      if (context.transaction && !debitNeedsRecovery) {
         try {
           await this.transactionService.updateStatus(
             context.transaction.id,

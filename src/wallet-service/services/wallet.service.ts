@@ -4,6 +4,7 @@ import {
   Wallet,
   LedgerType,
   TransactionStatus,
+  Transaction,
 } from "../../shared/types/shared-types.js";
 import { connectionManager } from "../../shared/database/connection-manager.js";
 import { ShardResolver } from "../../shared/database/shard-resolver.js";
@@ -207,6 +208,80 @@ export class WalletService {
     }
     return updatedWallet;
   }
+
+  async reverseDebit(
+    userId: bigint,
+    amount: bigint,
+    transactionId: bigint,
+  ): Promise<Transaction> {
+    const shardId = ShardResolver.getUserShardId(userId);
+    const client = connectionManager.getClient(shardId);
+    const run = () =>
+      connectionManager.exceuteInTransaction(shardId, async (tx) => {
+        const transaction = await this.transactionRepository.findById(
+          transactionId,
+          tx,
+        );
+        if (!transaction) {
+          throw notFound("Transaction does not exist");
+        }
+        if (transaction.status === TransactionStatus.REVERSED) {
+          return transaction;
+        }
+        if (transaction.status !== TransactionStatus.DEBITED) {
+          throw conflict("Only a debited transfer can be reversed");
+        }
+
+        await this.ledgerRepository.create(
+          userId,
+          transactionId,
+          amount,
+          LedgerType.REVERSAL,
+          tx,
+        );
+
+        const refundedWallet = await this.walletRepository.credit(
+          userId,
+          amount,
+          tx,
+        );
+        if (!refundedWallet) {
+          throw notFound("Sender wallet does not exist");
+        }
+
+        const reversedTransaction =
+          await this.transactionRepository.updateStatus(
+            transactionId,
+            TransactionStatus.REVERSED,
+            tx,
+          );
+        if (!reversedTransaction) {
+          throw new Error("Failed to mark transfer as reversed");
+        }
+        return reversedTransaction;
+      });
+
+    try {
+      return await run();
+    } catch (error) {
+      if (
+        !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+        error.code !== "P2002"
+      ) {
+        throw error;
+      }
+
+      const existing = await this.transactionRepository.findById(
+        transactionId,
+        client,
+      );
+      if (existing?.status === TransactionStatus.REVERSED) {
+        return existing;
+      }
+      throw error;
+    }
+  }
+
   async userLedgerHistory(userId: bigint) {
     const shardId = ShardResolver.getUserShardId(userId);
     const client = connectionManager.getClient(shardId);
