@@ -5,6 +5,7 @@ import { connectionManager } from "../../shared/database/connection-manager.js";
 import { ApiError } from "../../utils/api-error.js";
 import { TransactionService } from "../../transaction-service/services/transaction.service.js";
 import { TransactionStatus } from "../../shared/types/shared-types.js";
+import { Prisma } from "../../../generated/prisma/client.js";
 
 export class DebitSenderStep implements SagaStep {
   private walletService: WalletService;
@@ -21,28 +22,39 @@ export class DebitSenderStep implements SagaStep {
       throw new Error("Transaction not found");
     }
     const transaction = context.transaction;
-    const updatedTransaction = await connectionManager.exceuteInTransaction(
-      context.fromShardId,
-      async (tx) => {
-        const debitWallet = await this.walletService.debit(
-          context.fromUser,
-          context.amount,
-          transaction.id,
-          tx,
-        );
-        if (!debitWallet) {
-          throw new ApiError(409,
-            "Insufficient balance or concurrent modifications detected",
+    try {
+      const updatedTransaction = await connectionManager.exceuteInTransaction(
+        context.fromShardId,
+        async (tx) => {
+          const debitWallet = await this.walletService.debit(
+            context.fromUser,
+            context.amount,
+            transaction.id,
+            tx,
           );
-        }
-        return this.transactionService.updateStatusInTransaction(
-          transaction.id,
-          TransactionStatus.DEBITED,
-          tx,
-        );
-      },
-    );
-    context.transaction = updatedTransaction;
+          if (!debitWallet) {
+            throw new ApiError(
+              409,
+              "Insufficient balance or concurrent modifications detected",
+            );
+          }
+          return this.transactionService.updateStatusInTransaction(
+            transaction.id,
+            TransactionStatus.DEBITED,
+            tx,
+          );
+        },
+      );
+      context.transaction = updatedTransaction;
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        return context;
+      }
+      throw error;
+    }
     context.debitCommited = true;
     return context;
   }

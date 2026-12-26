@@ -9,9 +9,15 @@ export interface SagaContext {
   toUser: bigint;
   amount: bigint;
   idempotencyKey: string;
+  isReplay?: boolean;
   fromQueryRunner?: PrismaTransactionClient;
   toQueryRunner?: PrismaTransactionClient;
   debitCommited?: boolean;
   creditCommited?: boolean;
   [key: string]: any;
+}
+
+export interface SagaTransferResult {
+  transaction: Transaction;
+  replayed: boolean;
 }

@@ -2,6 +2,7 @@ import { SagaStep } from "../types/saga-steps.js";
 import { SagaContext } from "../types/saga-context.js";
 import { WalletService } from "../../wallet-service/services/wallet.service.js";
 import { connectionManager } from "../../shared/database/connection-manager.js";
+import { Prisma } from "../../../generated/prisma/client.js";
 
 export class CreditReceiverStep implements SagaStep {
   private creditReceiverStep: WalletService;
@@ -16,17 +17,27 @@ export class CreditReceiverStep implements SagaStep {
       throw new Error("Transaction not found");
     }
     const transaction = context.transaction;
-    await connectionManager.exceuteInTransaction(
-      context.toShardId,
-      async (tx) => {
-        await this.creditReceiverStep.credit(
-          context.toUser,
-          context.amount,
-          transaction.id,
-          tx,
-        );
-      },
-    );
+    try {
+      await connectionManager.exceuteInTransaction(
+        context.toShardId,
+        async (tx) => {
+          await this.creditReceiverStep.credit(
+            context.toUser,
+            context.amount,
+            transaction.id,
+            tx,
+          );
+        },
+      );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        return context;
+      }
+      throw error;
+    }
     context.creditCommited = true;
     return context;
   }

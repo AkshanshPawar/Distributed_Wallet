@@ -5,7 +5,10 @@ import { CreateTransactionStep } from "../steps/create-transaction.js";
 import { CreditReceiverStep } from "../steps/credit-receiver.js";
 import { DebitSenderStep } from "../steps/debit-sender.js";
 import { UpdateStatusCreditStep } from "../steps/update-status.js";
-import { SagaContext } from "../types/saga-context.js";
+import {
+  SagaContext,
+  SagaTransferResult,
+} from "../types/saga-context.js";
 import { SagaStep } from "../types/saga-steps.js";
 
 export class SagaOrchestrator {
@@ -27,7 +30,7 @@ export class SagaOrchestrator {
     toUser: bigint,
     amount: bigint,
     idempotencyKey: string,
-  ): Promise<any> {
+  ): Promise<SagaTransferResult> {
     if (amount <= 0) {
       throw new Error("Transfer amount must be postive");
     }
@@ -55,7 +58,10 @@ export class SagaOrchestrator {
         if (context.transaction) {
           const status = context.transaction.status;
           if (status === TransactionStatus.CREDITED) {
-            return context.transaction;
+            return {
+              transaction: context.transaction,
+              replayed: context.isReplay === true,
+            };
           }
           if (status === TransactionStatus.FAILED) {
             throw new Error("Transaction Failed");
@@ -74,7 +80,10 @@ export class SagaOrchestrator {
         throw new Error("Transaction not found after saga execution");
       }
 
-      return context.transaction;
+      return {
+        transaction: context.transaction,
+        replayed: context.isReplay === true,
+      };
     } catch (error) {
       await this.compensate(completedSteps, context);
       if (context.transaction) {

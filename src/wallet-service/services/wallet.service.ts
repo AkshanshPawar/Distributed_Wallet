@@ -170,10 +170,6 @@ export class WalletService {
     transactionId: bigint,
     tx: any,
   ): Promise<Wallet | null> {
-    const updatedWallet = await this.walletRepository.debit(userId, amount, tx);
-    if (!updatedWallet) {
-      throw conflict("Insufficient balance or wallet does not exist");
-    }
     await this.ledgerRepository.create(
       userId,
       transactionId!,
@@ -181,6 +177,10 @@ export class WalletService {
       LedgerType.DEBIT,
       tx,
     );
+    const updatedWallet = await this.walletRepository.debit(userId, amount, tx);
+    if (!updatedWallet) {
+      throw conflict("Insufficient balance or wallet does not exist");
+    }
     return updatedWallet;
   }
 
@@ -190,6 +190,13 @@ export class WalletService {
     transactionId: bigint,
     tx: any,
   ): Promise<Wallet | null> {
+    await this.ledgerRepository.create(
+      userId,
+      transactionId!,
+      amount,
+      LedgerType.CREDIT,
+      tx,
+    );
     const updatedWallet = await this.walletRepository.credit(
       userId,
       amount,
@@ -198,13 +205,6 @@ export class WalletService {
     if (!updatedWallet) {
       throw notFound("Wallet does not exist");
     }
-    await this.ledgerRepository.create(
-      userId,
-      transactionId!,
-      amount,
-      LedgerType.CREDIT,
-      tx,
-    );
     return updatedWallet;
   }
   async userLedgerHistory(userId: bigint) {

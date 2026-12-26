@@ -21,25 +21,48 @@ export class TransactionService {
     toUser: bigint,
     amount: bigint,
     idempotencyKey: string,
-  ): Promise<Transaction> {
+  ): Promise<{ transaction: Transaction; created: boolean }> {
     const shardId = ShardResolver.getUserShardId(fromUser);
 
-    return await connectionManager.exceuteInTransaction(shardId, async (tx) => {
-      const existing = await this.transactionRepository.findByIdempotencyKey(
-        idempotencyKey,
-        tx,
+    try {
+      return await connectionManager.exceuteInTransaction(
+        shardId,
+        async (tx) => {
+          const existing =
+            await this.transactionRepository.findByIdempotencyKey(
+              idempotencyKey,
+              tx,
+            );
+          if (existing) {
+            return { transaction: existing, created: false };
+          }
+          const transaction = await this.transactionRepository.create(
+            fromUser,
+            toUser,
+            amount,
+            idempotencyKey,
+            tx,
+          );
+          return { transaction, created: true };
+        },
       );
-      if (existing) {
-        return existing;
+    } catch (error) {
+      if (
+        !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+        error.code !== "P2002"
+      ) {
+        throw error;
       }
-      return await this.transactionRepository.create(
-        fromUser,
-        toUser,
-        amount,
+
+      const existing = await this.getTransactionByIdempotencyKey(
         idempotencyKey,
-        tx,
+        fromUser,
       );
-    });
+      if (!existing) {
+        throw error;
+      }
+      return { transaction: existing, created: false };
+    }
   }
   //Update Transaction
 

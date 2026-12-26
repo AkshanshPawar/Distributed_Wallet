@@ -42,13 +42,15 @@ export class TransactionController {
       throw badRequest("An idempotency key is required");
     }
 
-    const transaction = await this.sagaOrchestrator.transfer(
+    const result = await this.sagaOrchestrator.transfer(
       fromUser,
       toUser,
       amount,
       idempotencyKey,
     );
-    res.status(201).json(toResponse(transaction));
+    res
+      .status(result.replayed ? 200 : 201)
+      .json(toResponse(result.transaction));
   }
   async history(req : Request,res : Response) : Promise<void>{
     const userId = parsePositiveBigInt(req.params.userId, "userId");
